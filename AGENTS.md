@@ -38,7 +38,9 @@ Goal: the latest Gaffer release is always available here for macOS, tested.
 5. `make package TAG=<version>`, then test the tarball the way a user gets it:
    add a quarantine attribute (`xattr -w com.apple.quarantine "0083;0;Safari;" <file>`),
    extract into a fresh dir, follow the README install steps, run `make smoke`-style
-   import check against the extracted build.
+   import check against the extracted build. Temporarily rename the repo's
+   `build-<version>` while doing this, otherwise leftover absolute paths
+   resolve against it and hide broken install names.
 6. Publish:
    `gh release create v<version> <tarball> --title "Gaffer <version> for macOS ARM64" --notes "<notes>"`
 
@@ -60,19 +62,23 @@ Run against `build-<version>/bin/gaffer`:
 
 ### Release notes
 
-Extremely short. One or two lines. Never repeat GafferHQ's changelog or the
-README (install steps, GPU notes, known issues live in the README). Only
-mention something if a Gaffer user on macOS needs to know it for *this*
-version, e.g. a new limitation or a fixed one. Template:
+Hobby project, nobody reads them: only the bare minimum a user needs to run
+the build, i.e. the required macOS version. No fixes, no changelog, no README
+repeats. Template:
 
 ```
-Gaffer <version> for Apple Silicon, built on macOS <N>. See the [README](https://github.com/vitusli/gaffer-macos#readme) for install steps and known issues.
+Gaffer <version> for Apple Silicon. Requires macOS <N> or later.
 ```
+
+`<N>` is the highest `minos` of the built binaries
+(`otool -l <file> | grep minos`), which is the macOS the build ran on.
 
 ## What the patches do
 
 - Clang warning flags so newer Xcode compiles Gaffer
-- Install name / rpath fixes for the prebuilt dependencies and built libs
+- Install name / rpath fixes for the prebuilt dependencies and built libs,
+  ending with all build-dir absolute paths rewritten to `@loader_path`
+  (otherwise `import ctypes` fails in downloaded builds)
 - Cycles viewer overlay (`OutputBuffer.cpp`) ported to the OpenGL 2.1 context
   macOS gives Gaffer
 - Fallback shader so unshaded objects don't crash Cycles

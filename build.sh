@@ -1956,6 +1956,65 @@ PY
   echo "  Installed for macOS $product_version."
 }
 
+# ── 7c. Make install names relocatable ──────────────────────────────
+
+# relocate_dependencies points dependencies at absolute "$BUILD_DIR/..."
+# paths, which only exist on the machine that ran the build. Frameworks
+# are still found via DYLD_FRAMEWORK_PATH, but plain dylibs (e.g. libffi
+# for _ctypes) aren't, so a downloaded build fails to load them. Rewrite
+# every such reference relative to the file that holds it.
+make_install_names_relocatable() {
+  step "Making install names relocatable"
+  python3 - "$BUILD_DIR" <<'PY'
+import os, subprocess, sys
+
+root = os.path.realpath(sys.argv[1])
+prefix = root + "/"
+magics = {
+    b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf",
+    b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca",
+}
+
+def is_macho(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read(4) in magics
+    except OSError:
+        return False
+
+patched = 0
+for dirpath, dirnames, filenames in os.walk(root):
+    for name in filenames:
+        path = os.path.join(dirpath, name)
+        if os.path.islink(path) or not is_macho(path):
+            continue
+        lines = subprocess.run(
+            ["otool", "-L", path], capture_output=True, text=True
+        ).stdout.splitlines()[1:]
+        ident = subprocess.run(
+            ["otool", "-D", path], capture_output=True, text=True
+        ).stdout.splitlines()[1:]
+        ident = ident[0].strip() if ident else None
+
+        args = []
+        if ident and ident.startswith(prefix) and ".framework/" not in ident:
+            args += ["-id", "@rpath/" + os.path.basename(ident)]
+        for line in lines:
+            dep = line.strip().split(" (")[0]
+            if dep.startswith(prefix) and dep != ident:
+                rel = os.path.relpath(dep, os.path.dirname(path))
+                args += ["-change", dep, "@loader_path/" + rel]
+        if not args:
+            continue
+
+        subprocess.run(["install_name_tool", *args, path], check=True, capture_output=True)
+        subprocess.run(["codesign", "--force", "-s", "-", path], check=True, capture_output=True)
+        patched += 1
+
+print(f"  Rewrote {patched} files.")
+PY
+}
+
 # ── 8. Remove Gatekeeper quarantine attributes ──────────────────────
 
 remove_legacy_startup_files() {
@@ -2022,6 +2081,7 @@ main() {
   patch_menu_shortcut_labels
   remove_legacy_startup_files
   install_cursor_crash_workaround
+  make_install_names_relocatable
   remove_quarantine_attributes
   smoke_test
 

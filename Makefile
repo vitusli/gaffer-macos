@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-TAG ?= 1.7.6.0
+TAG ?= 1.7.8.1
 ROOT_DIR := $(abspath .)
 BUILD_DIR := $(ROOT_DIR)/build-$(TAG)
 GAFFER := $(BUILD_DIR)/bin/gaffer

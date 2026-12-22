@@ -7,7 +7,7 @@
 # dependencies, and compiles everything with SCons.
 #
 # Usage:
-#   bash build.sh            # builds Gaffer 1.7.6.0 (latest tested)
+#   bash build.sh            # builds Gaffer 1.7.8.1 (latest tested)
 #   TAG=latest bash build.sh # resolves the newest GafferHQ release
 #   TAG=1.6.19.1 bash build.sh
 #
@@ -16,7 +16,7 @@
 set -euo pipefail
 
 # Latest Gaffer release this script has been built and smoke-tested against.
-DEFAULT_TAG="1.7.6.0"
+DEFAULT_TAG="1.7.8.1"
 
 TAG="${TAG:-$DEFAULT_TAG}"
 if [ "$TAG" = "latest" ]; then
